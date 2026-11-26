@@ -29,6 +29,7 @@ on:
 
 jobs:
   test:
+    if: ${{ vars.CI_RUNNER == '' }}
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:${{ inputs.godot-version }}
@@ -37,6 +38,43 @@ jobs:
         working-directory: ${{ inputs.project-dir }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Import project (headless)
+        run: godot --headless --import || true
+
+      - name: Run test script
+        run: godot --headless --script ${{ inputs.test-script }} --quit
+
+      - name: Run extra test script
+        if: ${{ inputs.extra-test-script != '' }}
+        run: godot --headless --script ${{ inputs.extra-test-script }} --quit
+
+  # Same tests on the home-PC runner when the CI_RUNNER repo variable is set. The hosted job above
+  # needs Docker (job container), which the WSL runner doesn't have, so this one installs the
+  # headless Godot binary directly. Delete the variable to fall back to the hosted job.
+  test-selfhosted:
+    if: ${{ vars.CI_RUNNER != '' }}
+    runs-on: ${{ vars.CI_RUNNER }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.project-dir }}
+    env:
+      GODOT_VERSION: ${{ inputs.godot-version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Godot (cached under ~/.cache/godot)
+        working-directory: ${{ github.workspace }}
+        run: |
+          d="$HOME/.cache/godot/$GODOT_VERSION"
+          if [ ! -x "$d/godot" ]; then
+            mkdir -p "$d"
+            curl -fsSL -o "$d/g.zip" "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+            unzip -q -o "$d/g.zip" -d "$d"
+            mv "$d"/Godot_v*linux.x86_64 "$d/godot"
+            rm "$d/g.zip"
+          fi
+          echo "$d" >> "$GITHUB_PATH"
 
       - name: Import project (headless)
         run: godot --headless --import || true

@@ -39,7 +39,8 @@ on:
 
 jobs:
   build:
-    runs-on: ${{ inputs.runs-on }}
+    # CI_RUNNER repo variable (e.g. "self-hosted") moves the job to the home-PC runner; delete it to fall back.
+    runs-on: ${{ vars.CI_RUNNER || inputs.runs-on }}
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}

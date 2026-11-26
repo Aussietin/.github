@@ -35,7 +35,8 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # CI_RUNNER repo variable (e.g. "self-hosted") moves the job to the home-PC runner; delete it to fall back.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
