@@ -50,7 +50,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ inputs.python-version }}
-          cache: pip
+          # the self-hosted runner keeps its own pip cache on disk; the remote cache upload is just slow there
+          cache: ${{ vars.CI_RUNNER == '' && 'pip' || '' }}
 
       - name: Install dependencies
         shell: bash
