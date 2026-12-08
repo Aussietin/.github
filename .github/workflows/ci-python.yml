@@ -39,8 +39,15 @@ on:
 
 jobs:
   build:
-    # CI_RUNNER repo variable (e.g. "self-hosted") moves the job to the home-PC runner; delete it to fall back.
-    runs-on: ${{ vars.CI_RUNNER || inputs.runs-on }}
+    # Runner selection (repo variables; delete both to fall back to inputs.runs-on):
+    #   CI_RUNNER         one label, e.g. "self-hosted" or "mint"
+    #   CI_RUNNER_LABELS  JSON label array, all must match, e.g. ["self-hosted","mint"] (wins over CI_RUNNER)
+    runs-on: ${{ vars.CI_RUNNER_LABELS != '' && fromJSON(vars.CI_RUNNER_LABELS) || vars.CI_RUNNER || inputs.runs-on }}
+    # A newer run for the same caller workflow + ref cancels the older one. The group is prefixed
+    # (ci-python) so it never equals a caller's own workflow-level group (identical groups deadlock).
+    concurrency:
+      group: ci-python-${{ github.workflow }}-${{ github.ref }}-${{ inputs.working-directory }}
+      cancel-in-progress: true
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
@@ -51,7 +58,7 @@ jobs:
         with:
           python-version: ${{ inputs.python-version }}
           # the self-hosted runner keeps its own pip cache on disk; the remote cache upload is just slow there
-          cache: ${{ vars.CI_RUNNER == '' && 'pip' || '' }}
+          cache: ${{ (vars.CI_RUNNER == '' && vars.CI_RUNNER_LABELS == '') && 'pip' || '' }}
 
       - name: Install dependencies
         shell: bash

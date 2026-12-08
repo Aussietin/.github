@@ -35,8 +35,15 @@ on:
 
 jobs:
   build:
-    # CI_RUNNER repo variable (e.g. "self-hosted") moves the job to the home-PC runner; delete it to fall back.
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    # Runner selection (repo variables; delete both to fall back to ubuntu-latest):
+    #   CI_RUNNER         one label, e.g. "self-hosted" or "mint"
+    #   CI_RUNNER_LABELS  JSON label array, all must match, e.g. ["self-hosted","mint"] (wins over CI_RUNNER)
+    runs-on: ${{ vars.CI_RUNNER_LABELS != '' && fromJSON(vars.CI_RUNNER_LABELS) || vars.CI_RUNNER || 'ubuntu-latest' }}
+    # A newer run for the same caller workflow + ref cancels the older one. The group is prefixed
+    # (ci-node) so it never equals a caller's own workflow-level group (identical groups deadlock).
+    concurrency:
+      group: ci-node-${{ github.workflow }}-${{ github.ref }}-${{ inputs.working-directory }}
+      cancel-in-progress: true
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
@@ -46,7 +53,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ inputs.node-version }}
-          cache: ${{ vars.CI_RUNNER == '' && 'npm' || '' }}
+          cache: ${{ (vars.CI_RUNNER == '' && vars.CI_RUNNER_LABELS == '') && 'npm' || '' }}
           cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
 
       - name: Install

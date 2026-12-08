@@ -29,8 +29,13 @@ on:
 
 jobs:
   test:
-    if: ${{ vars.CI_RUNNER == '' }}
+    if: ${{ (vars.CI_RUNNER == '' && vars.CI_RUNNER_LABELS == '') }}
     runs-on: ubuntu-latest
+    # A newer run for the same caller workflow + ref cancels the older one. The group is prefixed
+    # (ci-godot) so it never equals a caller's own workflow-level group (identical groups deadlock).
+    concurrency:
+      group: ci-godot-${{ github.workflow }}-${{ github.ref }}-${{ inputs.project-dir }}
+      cancel-in-progress: true
     container:
       image: barichello/godot-ci:${{ inputs.godot-version }}
     defaults:
@@ -49,12 +54,18 @@ jobs:
         if: ${{ inputs.extra-test-script != '' }}
         run: godot --headless --script ${{ inputs.extra-test-script }} --quit
 
-  # Same tests on the home-PC runner when the CI_RUNNER repo variable is set. The hosted job above
+  # Same tests on a self-hosted runner when the CI_RUNNER (one label) or CI_RUNNER_LABELS (JSON array,
+  # e.g. ["self-hosted","mint"]) repo variable is set. The hosted job above
   # needs Docker (job container), which the WSL runner doesn't have, so this one installs the
   # headless Godot binary directly. Delete the variable to fall back to the hosted job.
   test-selfhosted:
-    if: ${{ vars.CI_RUNNER != '' }}
-    runs-on: ${{ vars.CI_RUNNER }}
+    if: ${{ (vars.CI_RUNNER != '' || vars.CI_RUNNER_LABELS != '') }}
+    runs-on: ${{ vars.CI_RUNNER_LABELS != '' && fromJSON(vars.CI_RUNNER_LABELS) || vars.CI_RUNNER }}
+    # A newer run for the same caller workflow + ref cancels the older one. The group is prefixed
+    # (ci-godot) so it never equals a caller's own workflow-level group (identical groups deadlock).
+    concurrency:
+      group: ci-godot-${{ github.workflow }}-${{ github.ref }}-${{ inputs.project-dir }}
+      cancel-in-progress: true
     defaults:
       run:
         working-directory: ${{ inputs.project-dir }}
